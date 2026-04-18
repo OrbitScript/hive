@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.8", "3.10", "3.12"]
+
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python-version }}
+
+    - name: Syntax check
+      run: python -m py_compile hive.py && echo "✅ Syntax OK"
+
+    - name: Test workers config
+      run: |
+        python -c "
+        from hive import WORKERS, QUEEN_PERSONA
+        assert len(WORKERS) == 6, f'Expected 6 workers, got {len(WORKERS)}'
+        for k, w in WORKERS.items():
+            assert 'name' in w and 'persona' in w and 'color' in w
+        assert len(QUEEN_PERSONA) > 100
+        print(f'✅ {len(WORKERS)} workers configured correctly')
+        "
+
+    - name: Test JSON parser
+      run: |
+        python -c "
+        from hive import parse_json
+        # Plain JSON
+        r = parse_json('{\"assignments\": [], \"strategy\": \"test\"}')
+        assert r['strategy'] == 'test'
+        # Fenced JSON
+        r2 = parse_json('\`\`\`json\n{\"assignments\": [], \"strategy\": \"ok\"}\n\`\`\`')
+        assert r2['strategy'] == 'ok'
+        print('✅ JSON parser tests passed')
+        "
+
+    - name: Test dashboard (no terminal)
+      run: |
+        python -c "
+        import time, threading
+        from hive import HiveDashboard
+
+        d = HiveDashboard()
+        d.set_task('Test task here')
+        d.set_phase('testing')
+        d.register_agent('a0', 'analyst')
+        d.register_agent('a1', 'builder')
+        d.update_agent('a0', status='thinking', line='Analyzing data')
+        d.update_agent('a1', status='done', line='Solution ready')
+        d.log('Test log entry', '\033[92m')
+        d.start()
+        time.sleep(0.3)
+        d.stop()
+        print('✅ Dashboard lifecycle test passed')
+        "
+
+    - name: Test config loading
+      run: |
+        python -c "
+        import os
+        os.environ['ANTHROPIC_API_KEY'] = 'test-key-123'
+        from hive import load_config
+        cfg = load_config()
+        assert cfg['api_key'] == 'test-key-123'
+        assert cfg['provider'] == 'anthropic'
+        print('✅ Config loading test passed')
+        "

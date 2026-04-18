@@ -1,0 +1,6 @@
+# HIVE has zero external dependencies.
+# Requires Python 3.7+ and uses only the standard library.
+# You only need an API key for your chosen provider:
+#   Anthropic: https://console.anthropic.com/
+#   OpenAI:    https://platform.openai.com/
+#   Other:     Any OpenAI-compatible endpoint (Ollama, Groq, etc.)
